@@ -12,6 +12,7 @@ const wallet   = require('../utils/wallet');
 const logger   = require('../utils/logger');
 const { verifyAdmin } = require('../middlewares/auth');
 const Avis = require('../models/Avis');
+const limits = require('../utils/limits');
 const avisRoutes = require('./avis');
 const { providerInfo } = require('../utils/countries');
 
@@ -28,7 +29,9 @@ router.get('/settings', verifyAdmin, async (req, res) => {
     let info;
     try { info = await kpay.describeConfig(); }
     catch (e) { info = { mode: 'invalide', isLive: false, baseUrl: '', hasApiKey: !!process.env.KPAY_API_KEY, merchantNumber: '', merchantSource: 'AUCUN', configError: e.message }; }
+    const lim = await limits.getLimits(true);
     res.json({
+      limits: { minAmount: lim.min, maxAmount: lim.max, source: lim.source, defaultMin: lim.defaultMin },
       adminPhone: info.merchantNumber, source: info.merchantSource,
       kpayMerchantNumber: doc?.kpayMerchantNumber || '',
       mode: info.mode, isLive: info.isLive, baseUrl: info.baseUrl, hasApiKey: info.hasApiKey, configError: info.configError || null,
@@ -58,6 +61,23 @@ router.put('/settings', verifyAdmin, async (req, res) => {
     logger.info(`ADMIN_PHONE modifié : ${before || 'aucun'} → ${phone} | par ${set.updatedBy} | ip=${req.ip} | ${doc.updatedAt.toISOString()}`);
     res.json({ success: true, adminPhone: phone, updatedAt: doc.updatedAt, updatedBy: set.updatedBy, message: 'Numéro admin changé, les prochains paiements arriveront sur le nouveau numéro' });
   } catch (e) { logger.error(`admin/settings PUT: ${e.message}`); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
+// ── PUT /api/admin/limits  { minAmount, maxAmount } — limites d'un paiement, décidées par l'admin ──
+router.put('/limits', verifyAdmin, async (req, res) => {
+  try {
+    const parse = v => (v === '' || v === null || v === undefined) ? null : Number(String(v).replace(/\s/g, ''));
+    const min = parse((req.body || {}).minAmount), max = parse((req.body || {}).maxAmount);
+    if (min === null || !Number.isInteger(min) || min < 1 || min > 100000000) return res.status(400).json({ error: 'Montant minimum invalide : un nombre entier de FCFA (au moins 1)' });
+    if (max === null || !Number.isInteger(max) || max < 0 || max > 1000000000) return res.status(400).json({ error: 'Montant maximum invalide : un nombre entier de FCFA, ou 0 pour aucune limite' });
+    if (max !== 0 && max < min) return res.status(400).json({ error: 'Le maximum doit être supérieur ou égal au minimum (ou 0 pour aucune limite)' });
+    const before = await limits.getLimits(true);
+    await Settings.findOneAndUpdate({ key: 'main' }, { $set: { minAmount: min, maxAmount: max, updatedBy: who(req) } }, { upsert: true, new: true });
+    limits.invalidate();
+    await AuditLog.create({ adminId: who(req), action: 'CHANGE_PAYMENT_LIMITS', targetId: 'settings', details: { old: { min: before.min, max: before.max }, new: { min, max } }, ip: req.ip });
+    logger.info(`LIMITES DE PAIEMENT : min ${before.min}→${min} | max ${before.max}→${max} | par ${who(req)} | ip=${req.ip}`);
+    res.json({ success: true, minAmount: min, maxAmount: max, message: 'Limites enregistrées : elles s\'appliquent tout de suite à tous les paiements' });
+  } catch (e) { logger.error(`admin/limits: ${e.message}`); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 // ── GET /api/admin/kpay-balance ──
@@ -142,7 +162,7 @@ router.put('/merchants/:id/payout', verifyAdmin, async (req, res) => {
 
 // ── Avis : l'admin peut masquer / republier un avis ──
 router.get('/avis', verifyAdmin, async (req, res) => {
-  try { const rows = await Avis.find({}).sort({ createdAt: -1 }).limit(100).lean(); res.json({ reviews: rows.map(a => ({ id: a._id, productName: a.productName, shopName: a.shopName, firstName: a.firstName, lastName: a.lastName, location: a.location, rating: a.rating, comment: a.comment, photoUrl: a.photoUrl, status: a.status, createdAt: a.createdAt })) }); }
+  try { const rows = await Avis.find({}).sort({ createdAt: -1 }).limit(100).lean(); rows.sort((x, y) => (y.status === 'PENDING') - (x.status === 'PENDING')); res.json({ reviews: rows.map(a => ({ id: a._id, verified: a.verified !== false, productName: a.productName, shopName: a.shopName, firstName: a.firstName, lastName: a.lastName, location: a.location, rating: a.rating, comment: a.comment, photoUrl: a.photoUrl, status: a.status, createdAt: a.createdAt })) }); }
   catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
 router.put('/avis/:id', verifyAdmin, async (req, res) => {

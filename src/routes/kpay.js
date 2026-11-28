@@ -21,7 +21,6 @@ const { providerInfo } = require('../utils/countries');
 const isHex24  = s => /^[a-f0-9]{24}$/.test(String(s || ''));
 const isKpayId = s => /^[A-Za-z0-9_\-]{4,100}$/.test(String(s || ''));
 const PROVIDERS = ['MTN_MOMO_CMR', 'ORANGE_CMR'];
-const MIN_AMOUNT = 500;                       // minimum KPay au Cameroun
 
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));

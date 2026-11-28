@@ -12,6 +12,7 @@ const logger  = require('../utils/logger');
 const { authIfPresent } = require('../middlewares/auth');
 const limits  = require('../middlewares/rateLimiters');
 const { COUNTRIES, PROVIDERS, providerInfo, providersOfCountry } = require('../utils/countries');
+const amountLimits = require('../utils/limits');
 
 const origin = req => (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 const USDT_WINDOW_MIN = 60;                                   // au-delà, la commande expire et le stock est libéré
@@ -20,7 +21,9 @@ const USDT_WINDOW_MIN = 60;                                   // au-delà, la co
 router.get('/config', async (req, res) => {
   let cfg = null; try { cfg = await kpay.getKpayConfig(); } catch (e) {}
   const kpayOk = !!(cfg && cfg.apiKey && cfg.merchantNumber);
+  const lim = await amountLimits.getLimits();
   res.json({
+    limits: { min: lim.min, max: lim.max },                           // fixées par l'admin ; affichées au client AVANT le paiement
     siteName: process.env.SITE_NAME || 'Marketplace Afrique',
     mode: cfg ? cfg.mode : null,
     methods: { momo: kpayOk, gateway: kpayOk && process.env.KPAY_GATEWAY_ENABLED !== 'off', usdt: nowpayments.isConfigured() },
