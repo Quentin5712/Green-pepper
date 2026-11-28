@@ -314,3 +314,10 @@ tr.cat-head.closed .cat-arrow{transform:rotate(-90deg)}
 .bq-wrap{max-width:1100px;margin:0 auto;padding:14px 16px 100px}
 .bq-banner{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .bq-info h1{font-family:'Playfair Display',serif;font-size:26px;margin-bottom:2px}
+
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.pay-limits{font-size:12px;color:#6b7280;margin-top:6px;text-align:right}
+.pay-limits.bad{color:#b91c1c;font-weight:700}
+.gp-cart-limit{font-size:12px;color:#b91c1c;font-weight:600;margin:6px 0;text-align:center}
+
+.f-inp{box-sizing:border-box;max-width:100%}
