@@ -7,6 +7,8 @@ const SettingsSchema = new mongoose.Schema({
   key:                { type: String, default: 'main', unique: true },
   adminPhone:         { type: String, default: '' },   // 237 + 9 chiffres
   kpayMerchantNumber: { type: String, default: '' },   // idem (alternative)
+  minAmount:          { type: Number, default: null },  // FCFA — null = valeur du .env, sinon 500
+  maxAmount:          { type: Number, default: null },  // FCFA — null = valeur du .env ; 0 = aucune limite
   updatedBy:          { type: String, default: '' },
 }, { timestamps: true });                               // createdAt + updatedAt automatiques
 
