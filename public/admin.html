@@ -213,7 +213,7 @@
         </details>
         <div class="pf-disc">
           <b style="font-size:13px">🏷️ Remise (facultative)</b>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px">
             <div class="f-group"><label>Pourcentage (1 à 90)</label><input id="pDiscount" type="number" min="0" max="90" class="f-inp" placeholder="0 = aucune"></div>
             <div class="f-group"><label>Fin de l'offre</label><input id="pDiscEnd" type="date" class="f-inp"></div>
           </div>
@@ -272,6 +272,17 @@
       <p id="payLastChange" style="font-size:12px;color:#6b7280;margin-top:4px"></p>
       <div id="payHistory" style="font-size:12px;color:#6b7280;margin-top:8px"></div>
       <p style="font-size:11px;color:#9ca3af;margin-top:12px">Ce numéro est transmis à KPay avec chaque paiement et enregistré sur chaque commande. Si votre compte KPay reverse les fonds sur un numéro fixe, vérifiez aussi ce réglage dans le tableau de bord KPay.</p>
+    </div>
+    <div class="form-card">
+      <p style="font-size:14px;font-weight:700;margin-bottom:6px">Limites d'un paiement</p>
+      <p style="font-size:12px;color:#6b7280;margin-bottom:12px">C'est vous qui décidez du montant minimum et maximum qu'un client peut payer en une seule fois. Ces limites s'affichent au client (panier et page de paiement) et s'appliquent tout de suite.</p>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+        <div class="f-group"><label>Minimum (FCFA)</label><input id="limMin" type="number" min="1" class="f-inp" inputmode="numeric" placeholder="500"></div>
+        <div class="f-group"><label>Maximum (FCFA, 0 = aucune)</label><input id="limMax" type="number" min="0" class="f-inp" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <button onclick="saveLimits()" class="f-btn" style="margin-top:10px">Enregistrer les limites</button>
+      <p id="limMsg" style="font-size:13px;margin-top:10px;min-height:18px"></p>
+      <p style="font-size:11px;color:#9ca3af;margin-top:6px">⚠️ Les opérateurs ont aussi leurs propres minimums (environ 500 FCFA en MTN/Orange Cameroun, 300 FCFA par carte) : un montant plus bas que le leur sera refusé par eux.</p>
     </div>
     <div class="form-card">
       <p style="font-size:14px;font-weight:700;margin-bottom:10px">Connexion KPay</p>
