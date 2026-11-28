@@ -8,9 +8,9 @@ const kpay    = require('./kpay');
 const logger  = require('./logger');
 const { clean } = require('./clean');
 const { providerInfo } = require('./countries');
+const limits = require('./limits');
 
 const isHex24 = s => /^[a-f0-9]{24}$/.test(String(s || ''));
-const MIN_AMOUNT = 500;
 
 async function createCheckoutOrder(req, { method, provider, phone }) {
   const reserved = [];
@@ -57,7 +57,9 @@ async function createCheckoutOrder(req, { method, provider, phone }) {
       amount += unit * qty;
     }
     amount = Math.round(amount);
-    if (amount < MIN_AMOUNT) { await release(); return bad(400, `Montant minimum : ${MIN_AMOUNT} FCFA`); }
+    const lim = await limits.getLimits();                                    // limites fixées par l'admin
+    if (amount < lim.min) { await release(); return bad(400, `Le montant minimum d'un paiement est de ${limits.fmtFcfa(lim.min)}.`, { min: lim.min, max: lim.max }); }
+    if (lim.max && amount > lim.max) { await release(); return bad(400, `Le montant maximum d'un paiement est de ${limits.fmtFcfa(lim.max)}.`, { min: lim.min, max: lim.max }); }
 
     const pinfo = method === 'MOMO' ? providerInfo(provider) : null;
     const externalId = 'GP-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -79,4 +81,4 @@ async function createCheckoutOrder(req, { method, provider, phone }) {
     return { ok: true, order, trackToken, cfg };
   } catch (e) { try { await release(); } catch (x) {} throw e; }
 }
-module.exports = { createCheckoutOrder, MIN_AMOUNT };
+module.exports = { createCheckoutOrder };
