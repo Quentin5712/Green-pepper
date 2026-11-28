@@ -472,6 +472,7 @@ async function loadPaymentTab() {
     set('paySource', d.adminPhone ? 'Source : ' + (d.source === 'BDD' ? 'base de données (modifiable ici)' : 'fichier .env (repli) — enregistrez-le ici pour le fixer en base') : 'ADMIN_PHONE manquant : renseignez-le ci-dessous, les paiements sont bloqués sans numéro');
     const ce = document.getElementById('payConfigErr'); if (ce) { ce.style.display = d.configError ? 'block' : 'none'; ce.textContent = d.configError || ''; }
     set('kMode', d.isLive ? 'LIVE' : (d.mode || '—').toUpperCase()); set('kBase', d.baseUrl || '—');
+    if (d.limits) { const a = document.getElementById('limMin'), b = document.getElementById('limMax'); if (a) a.value = d.limits.minAmount; if (b) b.value = d.limits.maxAmount; }
     set('kKey', d.hasApiKey ? 'configurée ✓' : 'MANQUANTE ✗'); set('kRate', Math.round((d.commissionRate || 0) * 100) + ' % (fixée par le serveur)');
     set('payLastChange', d.updatedAt ? 'Dernier changement : ' + fmtDate(d.updatedAt) + (d.updatedBy ? ' par ' + d.updatedBy : '') : '');
     const hist = document.getElementById('payHistory');
@@ -490,6 +491,19 @@ async function saveAdminPhone() {
     if (!r.ok) { say(d.error || 'Erreur', false); return; }
     say(d.message, true); inp.value = ''; toast('Numéro admin enregistré ✅');
     loadPaymentTab();
+  } catch(e) { say('Erreur réseau', false); }
+}
+async function saveLimits() {
+  const mn = (document.getElementById('limMin').value || '').trim(), mx = (document.getElementById('limMax').value || '').trim() || '0', msg = document.getElementById('limMsg');
+  const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#16a34a' : '#dc2626'; };
+  if (!/^[0-9]+$/.test(mn) || Number(mn) < 1) { say('Minimum invalide : un nombre entier de FCFA (au moins 1).', false); return; }
+  if (!/^[0-9]+$/.test(mx)) { say('Maximum invalide : un nombre entier de FCFA, ou 0 pour aucune limite.', false); return; }
+  if (Number(mx) !== 0 && Number(mx) < Number(mn)) { say('Le maximum doit être supérieur au minimum (ou 0 pour aucune limite).', false); return; }
+  try {
+    const r = await api('/admin/limits', { method: 'PUT', body: JSON.stringify({ minAmount: Number(mn), maxAmount: Number(mx) }) });
+    const d = await r.json();
+    if (!r.ok) { say(d.error || 'Erreur', false); return; }
+    say(d.message, true); toast('Limites enregistrées ✅');
   } catch(e) { say('Erreur réseau', false); }
 }
 async function loadKpayBalance() {
@@ -582,17 +596,17 @@ async function loadAvis() {
     tb.innerHTML = rows.map(a => `<tr>
       <td style="font-size:11px;color:#9ca3af;white-space:nowrap">${esc(fmtDate(a.createdAt))}</td>
       <td style="font-weight:600">${esc(a.firstName)} ${esc(a.lastName)}<div style="font-size:11px;color:#6b7280;font-weight:400">${esc(a.location)}</div></td>
-      <td style="font-size:12px">${esc(a.productName)}<div style="font-size:11px;color:#6b7280">${esc(a.shopName)}</div></td>
+      <td style="font-size:12px">${esc(a.productName || 'Boutique / site en général')}<div style="font-size:11px;color:#6b7280">${esc(a.shopName)}</div></td>
       <td style="color:#c8a95f;font-weight:800">${'★'.repeat(a.rating)}${'☆'.repeat(5 - a.rating)}</td>
       <td style="font-size:12px;max-width:240px">${esc(a.comment)}</td>
       <td>${/^\/api\/images\/[a-f0-9]{24}$/.test(a.photoUrl || '') ? `<a href="${esc(a.photoUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(a.photoUrl)}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover"></a>` : '—'}</td>
-      <td><span class="pill ${a.status === 'PUBLISHED' ? 'pill-valide' : 'pill-offline'}">${a.status === 'PUBLISHED' ? 'Publié' : 'Masqué'}</span></td>
-      <td><button class="action-btn ${a.status === 'PUBLISHED' ? 'btn-del' : 'btn-kyc'}" onclick="setAvisStatus('${esc(a.id)}','${a.status === 'PUBLISHED' ? 'HIDDEN' : 'PUBLISHED'}')">${a.status === 'PUBLISHED' ? 'Masquer' : 'Republier'}</button></td>
+      <td><span class="pill" style="${a.status === 'PUBLISHED' ? 'background:#dcfce7;color:#166534' : a.status === 'PENDING' ? 'background:#fef9c3;color:#854d0e' : 'background:#f3f4f6;color:#374151'}">${a.status === 'PUBLISHED' ? 'Publié' : a.status === 'PENDING' ? 'À valider' : 'Masqué'}</span><div style="font-size:10px;color:#6b7280;margin-top:3px">${a.verified ? '✔ achat vérifié' : 'sans commande'}</div></td>
+      <td style="white-space:nowrap">${a.status !== 'PUBLISHED' ? `<button class="action-btn btn-kyc" onclick="setAvisStatus('${esc(a.id)}','PUBLISHED')">${a.status === 'PENDING' ? 'Publier' : 'Republier'}</button> ` : ''}${a.status !== 'HIDDEN' ? `<button class="action-btn btn-del" onclick="setAvisStatus('${esc(a.id)}','HIDDEN')">Masquer</button>` : ''}</td>
     </tr>`).join('');
   } catch(e) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:#ef4444">Erreur</td></tr>'; }
 }
 async function setAvisStatus(id, status) {
-  try { const r = await api('/admin/avis/' + id, { method: 'PUT', body: JSON.stringify({ status }) }); toast(r.ok ? (status === 'HIDDEN' ? 'Avis masqué' : 'Avis republié') : 'Erreur', r.ok ? 'ok' : 'err'); loadAvis(); } catch(e) { toast('Erreur réseau', 'err'); }
+  try { const r = await api('/admin/avis/' + id, { method: 'PUT', body: JSON.stringify({ status }) }); toast(r.ok ? (status === 'HIDDEN' ? 'Avis masqué' : 'Avis publié') : 'Erreur', r.ok ? 'ok' : 'err'); loadAvis(); } catch(e) { toast('Erreur réseau', 'err'); }
 }
 
 // ── INIT ──

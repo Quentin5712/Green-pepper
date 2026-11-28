@@ -7,7 +7,7 @@ let TOKEN = localStorage.getItem('gp_token');
 let USER  = JSON.parse(localStorage.getItem('gp_user') || 'null');
 let PRODUCTS = [], PROMOS = [], CATS = [];
 let CART = JSON.parse(localStorage.getItem('gp_cart') || '[]');
-let CART_OPEN = false, CUR_CAT = '';
+let CART_OPEN = false, CUR_CAT = '', LIMITS = null;
 
 const $ = id => document.getElementById(id);
 
@@ -77,8 +77,10 @@ function renderCartItems() {
       </div>
       <div class="gp-cart-item-qty"><button class="gp-qty-btn" onclick="changeQty('${esc(c._id)}',-1)">−</button><span class="gp-qty-val">${c.qty}</span><button class="gp-qty-btn" onclick="changeQty('${esc(c._id)}',1)">+</button></div>
     </div>`).join('');
-  footer.innerHTML = `<div class="gp-cart-total"><span>Total</span><span class="gp-cart-total-amount">${fmt(cartTotal())}</span></div>`;
-  btn.style.display = 'block';
+  const tot = cartTotal(), below = LIMITS && tot < LIMITS.min, above = LIMITS && LIMITS.max && tot > LIMITS.max;
+  footer.innerHTML = `<div class="gp-cart-total"><span>Total</span><span class="gp-cart-total-amount">${fmt(tot)}</span></div>` +
+    (below ? `<div class="gp-cart-limit">Montant minimum d'un paiement : ${fmt(LIMITS.min)}</div>` : above ? `<div class="gp-cart-limit">Montant maximum d'un paiement : ${fmt(LIMITS.max)}</div>` : '');
+  btn.style.display = 'block'; btn.disabled = !!(below || above); btn.style.opacity = btn.disabled ? '.5' : '';
 }
 
 // ── Liste des produits ──
@@ -155,6 +157,7 @@ function doSearch() { const q = $('searchInput')?.value?.trim(); if (!q) { showC
 // ── Démarrage ──
 document.addEventListener('DOMContentLoaded', () => {
   updateAuthUI(); updateCartBadge(); renderCartItems(); loadPromos();
+  fetch('/api/pay/config').then(r => r.json()).then(c => { LIMITS = c.limits || null; renderCartItems(); }).catch(() => {});
   const qs = new URLSearchParams(location.search);
   if (qs.get('cat')) { VIEW_PRODUCTS = true; fetch('/api/categories').then(r => r.json()).then(d => { CATS = d.categories || []; openCategory(qs.get('cat')); }).catch(showCategories); }
   else if (qs.get('q')) { const si = $('searchInput'); if (si) si.value = qs.get('q'); showCategories().then(doSearch); }

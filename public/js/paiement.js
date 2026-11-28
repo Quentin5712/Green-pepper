@@ -50,6 +50,19 @@ async function refreshCart() {
   localStorage.setItem('gp_cart', JSON.stringify(CART));
 }
 const total = () => CART.reduce((a, c) => a + c.price * c.qty, 0);
+// Limites d'un paiement : décidées par l'admin (Admin > Paiement), affichées AVANT de payer
+const money = n => fmtN(n) + ' FCFA';
+function limitProblem() {
+  const l = CFG && CFG.limits; if (!l) return '';
+  if (total() < l.min) return 'Le montant minimum d\'un paiement est de ' + money(l.min) + '. Ajoutez des produits à votre panier.';
+  if (l.max && total() > l.max) return 'Le montant maximum d\'un paiement est de ' + money(l.max) + '. Réduisez votre panier ou payez en plusieurs commandes.';
+  return '';
+}
+function showLimits() {
+  const l = CFG && CFG.limits, el = $('sumLimits'); if (!l || !el) return;
+  const bad = limitProblem(); el.className = 'pay-limits' + (bad ? ' bad' : '');
+  el.textContent = bad || ('Montant d\'un paiement : minimum ' + money(l.min) + (l.max ? ', maximum ' + money(l.max) : ''));
+}
 const hasPhysical = () => CART.some(c => c.type !== 'digital');
 
 async function renderSummary() {
@@ -57,6 +70,7 @@ async function renderSummary() {
   CART.forEach(c => box.append(h('div', { class: 'pay-row' }, h('span', {}, c.name + ' ×' + c.qty), h('span', {}, fmtN(c.price * c.qty) + ' FCFA'))));
   $('sumTotal').textContent = fmtN(total()) + ' FCFA';
   $('pAddrBox').style.display = hasPhysical() ? '' : 'none';
+  showLimits();
   try {
     const q = await (await fetch('/api/pay/quote?amount=' + total())).json();
     $('sumUsdt').textContent = q.usdt ? '≈ ' + fmtN(q.usdt) + ' USDT (taux indicatif, garanti ' + q.validMinutes + ' min au paiement)' : '';
@@ -88,6 +102,7 @@ function panel(cls, ...kids) { const p = $('payPanel'); p.textContent = ''; if (
 function refreshBtn() {
   const b = $('payBtn');
   if (!METHOD) { b.disabled = true; b.textContent = 'Choisissez un moyen de paiement'; return; }
+  const bad = limitProblem(); if (bad) { b.disabled = true; b.textContent = CFG.limits && total() < CFG.limits.min ? 'Minimum : ' + money(CFG.limits.min) : 'Maximum : ' + money(CFG.limits.max); return; }
   b.disabled = false; b.textContent = 'Payer ' + fmtN(total()) + ' FCFA — ' + METHOD.label;
 }
 function lock(on) { BUSY = on; $('payForm').style.opacity = on ? '.5' : ''; $('payForm').style.pointerEvents = on ? 'none' : ''; if (!on) refreshBtn(); }
@@ -172,6 +187,7 @@ async function submit() {
   if (!CART.length) return toast('Panier vide', 'err');
   if (name.length < 2) return toast('Entrez votre nom', 'err');
   if (!METHOD) return toast('Choisissez un moyen de paiement', 'err');
+  { const bad = limitProblem(); if (bad) return toast(bad, 'err'); }
   if (hasPhysical() && addr.length < 5) return toast('Entrez votre adresse de livraison', 'err');
   const phoneOk = /^[0-9+\s.\-]{8,15}$/.test(phone);
   if (METHOD.kind === 'momo' && !phoneOk) return toast('Entrez le numéro Mobile Money qui va payer', 'err');

@@ -67,7 +67,7 @@ function reviewsHtml(rv, p) {
   return `<section class="pp-sec" id="avis"><h2>Avis clients</h2>${head}
     ${photos.length ? `<h3>Commentaires avec images</h3><div class="pp-photos">${photos.map(a => `<a href="${esc(a.photoUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(a.photoUrl)}" alt="Photo d'un client" loading="lazy"></a>`).join('')}</div>` : ''}
     ${(rv ? rv.reviews : []).map(a => `<article class="pp-rev"><div class="pp-rev-h">${initialHtml(a.firstName, 'pp-rev-av')}<span>${esc(a.firstName)} ${esc(a.lastName)}</span></div>
-      <div><span class="gp-card-stars">${stars(a.rating)}</span> <b class="pp-verified">Achat vérifié</b></div>
+      <div><span class="gp-card-stars">${stars(a.rating)}</span> ${a.verified !== false ? '<b class="pp-verified">Achat vérifié</b>' : ''}</div>
       <div class="pp-muted">Avis laissé à ${esc(a.location)} le ${esc(longDate(a.createdAt))}</div>
       <p>${esc(a.comment)}</p>
       ${/^\/api\/images\/[a-f0-9]{24}$/.test(a.photoUrl || '') ? `<a href="${esc(a.photoUrl)}" target="_blank" rel="noopener noreferrer"><img class="pp-rev-img" src="${esc(a.photoUrl)}" alt="Photo du client" loading="lazy"></a>` : ''}</article>`).join('')}
