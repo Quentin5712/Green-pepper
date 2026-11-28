@@ -49,6 +49,7 @@ Dans tous les cas : **il reçoit son produit** (digital : lien ; physique : livr
 
 ## 3 bis. Prix : FCFA + USDT
 
+* **Limites d'un paiement** (minimum / maximum) : décidées par l'**admin** dans Admin > Paiement > « Limites d'un paiement ». Elles s'affichent au client dans le panier et sur la page de paiement, et s'appliquent tout de suite. Par défaut : minimum 500 FCFA, pas de maximum. Les opérateurs ont aussi leurs propres minimums.
 * Tous les prix du site sont en **FCFA** (XAF et XOF ont la même valeur : 1 XAF = 1 XOF).
 * L'équivalent **USDT** s'affiche sur la fiche produit et sur la page de paiement : `prix FCFA ÷ taux FCFA/USD × (1 + marge)`, arrondi au centime supérieur.
 * Taux : `open.er-api.com` (gratuit, sans clé), mis en cache 15 min ; si la source tombe, **le prix USDT est masqué** (jamais un taux inventé). Forcer un taux : `XAF_PER_USD_OVERRIDE`.
