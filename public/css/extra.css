@@ -321,3 +321,5 @@ tr.cat-head.closed .cat-arrow{transform:rotate(-90deg)}
 .gp-cart-limit{font-size:12px;color:#b91c1c;font-weight:600;margin:6px 0;text-align:center}
 
 .f-inp{box-sizing:border-box;max-width:100%}
+
+.pay-warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:6px}
