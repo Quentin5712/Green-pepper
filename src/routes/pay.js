@@ -52,6 +52,8 @@ router.post('/gateway', limits.pay, authIfPresent, async (req, res) => {
         returnUrl: `${origin(req)}/suivi.html?ext=${encodeURIComponent(o.externalId)}`, cancelUrl: `${origin(req)}/paiement.html?cancel=1` });
     } catch (e) {
       await wallet.markFailed(o, 'FAILED', { error: e.message });
+      let mode = ''; try { mode = (await kpay.getKpayConfig()).mode; } catch (x) {}
+      await wallet.audit('KPAY_INIT_FAILED', o._id, { orderNumber: o.orderNumber, amount: o.finalAmount, provider: 'GATEWAY', phone: '', status: e.status || null, code: e.code || 'API', kind: e.code === 'NO_GATEWAY_URL' ? 'NO_GATEWAY_URL' : kpay.describeFailure(e).kind, reason: String(e.message || '').slice(0, 200), data: JSON.stringify(e.data || null).slice(0, 300), mode }, 'system');
       return res.status(502).json({ error: 'Impossible d\'ouvrir la page de paiement. Réessayez ou choisissez un autre moyen.', code: e.code });
     }
     await Order.updateOne({ _id: o._id }, { $set: { kpayId: gw.id || ('gw_' + o.externalId), kpayRef: gw.reference || '' } });

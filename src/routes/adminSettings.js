@@ -80,6 +80,14 @@ router.put('/limits', verifyAdmin, async (req, res) => {
   } catch (e) { logger.error(`admin/limits: ${e.message}`); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
+// ── GET /api/admin/kpay-errors : les 15 derniers refus de KPay au démarrage d'un paiement (la vraie cause) ──
+router.get('/kpay-errors', verifyAdmin, async (req, res) => {
+  try {
+    const rows = await AuditLog.find({ action: 'KPAY_INIT_FAILED' }).sort({ date: -1 }).limit(15).lean();
+    res.json({ errors: rows.map(r => ({ date: r.date || r.createdAt, ...r.details })) });
+  } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 // ── GET /api/admin/kpay-balance ──
 router.get('/kpay-balance', verifyAdmin, async (req, res) => {
   try { res.json(await kpay.getBalance('XAF')); }

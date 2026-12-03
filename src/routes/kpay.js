@@ -54,8 +54,12 @@ router.post('/pay', limits.pay, authIfPresent, async (req, res) => {
     let pay;
     try { pay = await kpay.initPayment({ amount: o.finalAmount, provider, phoneNumber: phone, externalId: o.externalId, orderNumber: o.orderNumber, description: `Commande ${o.orderNumber}` }); }
     catch (e) {
+      const info = kpay.describeFailure(e, { provider, phone });
       await wallet.markFailed(o, 'FAILED', { error: e.message });            // libère le stock
-      return res.status(502).json({ error: 'Impossible de lancer le paiement. Vérifiez le numéro et réessayez.', code: e.code });
+      let mode = ''; try { mode = (await kpay.getKpayConfig()).mode; } catch (x) {}
+      // Trace pour l'admin (Admin > Paiement > « Derniers refus de KPay ») : la vraie cause, sans ouvrir les logs de Render
+      await wallet.audit('KPAY_INIT_FAILED', o._id, { orderNumber: o.orderNumber, amount: o.finalAmount, provider, phone: kpay.maskPhone(phone), status: e.status || null, code: e.code || 'API', kind: info.kind, reason: String(e.message || '').slice(0, 200), data: JSON.stringify(e.data || null).slice(0, 300), mode }, 'system');
+      return res.status(502).json({ error: info.message, code: e.code, kind: info.kind });
     }
     const upd = { kpayRef: pay.reference || '' };
     if (pay.id) upd.kpayId = pay.id;
