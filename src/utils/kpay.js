@@ -42,6 +42,24 @@ function detectProviderFromPhone(phone) {
   return null;
 }
 
+// ── Refus de KPay → message CLAIR pour le client (sans jamais exposer de détail technique ni de clé) ──
+const OP_NAME = { MTN_MOMO_CMR: 'MTN MoMo', ORANGE_CMR: 'Orange Money' };
+function describeFailure(err, ctx = {}) {
+  const code = (err && err.code) || 'API';
+  const text = (JSON.stringify((err && err.data) || '') + ' ' + ((err && err.message) || '')).toLowerCase();
+  const detected = ctx.phone ? detectProviderFromPhone(ctx.phone) : null;
+  if (detected && ctx.provider && OP_NAME[ctx.provider] && detected !== ctx.provider && (code === 'VALIDATION' || code === 'API'))
+    return { kind: 'OPERATOR_MISMATCH', message: `Ce numéro est un numéro ${OP_NAME[detected]} : choisissez « ${OP_NAME[detected]} » (ou vérifiez le numéro), puis réessayez.` };
+  if (code === 'VALIDATION' && /minimum|too low|too small|below|montant minimal/.test(text))
+    return { kind: 'AMOUNT', message: 'Ce montant est inférieur au minimum accepté par l\'opérateur. Augmentez le montant de votre commande.' };
+  if (code === 'VALIDATION') return { kind: 'INVALID', message: 'L\'opérateur a refusé ces informations. Vérifiez le numéro et l\'opérateur choisi (MTN ou Orange), puis réessayez.' };
+  if (code === 'CONFLICT')   return { kind: 'CONFLICT', message: 'Ce paiement est déjà en cours de traitement. Patientez un instant.' };
+  if (code === 'AUTH' || code === 'NO_KEY') return { kind: 'UNAVAILABLE', message: 'Le paiement est momentanément indisponible. Réessayez plus tard ou contactez-nous.' };
+  if (code === 'NETWORK' || code === 'SERVER') return { kind: 'RETRY', message: 'Le service de paiement ne répond pas. Réessayez dans un instant.' };
+  return { kind: 'GENERIC', message: 'Impossible de lancer le paiement. Vérifiez le numéro et réessayez.' };
+}
+const maskPhone = p => String(formatPhone(p || '')).replace(/\d(?=\d{3})/g, '•');
+
 // ── Mode TEST / LIVE ──
 function detectMode(apiKey) {
   const forced = String(process.env.KPAY_MODE || 'auto').toLowerCase();
@@ -304,7 +322,7 @@ async function logStartupConfig() {
 }
 
 module.exports = {
-  KPayError, formatPhone, normalizeAdminPhone, normalizeIntlPhone, initGateway, detectProviderFromPhone,
+  KPayError, formatPhone, normalizeAdminPhone, normalizeIntlPhone, initGateway, detectProviderFromPhone, describeFailure, maskPhone,
   getKpayConfig, invalidateConfigCache, describeConfig, logStartupConfig,
   initPayment, getStatus, getBalance, payoutToVendor, verifyHmac, normalizeStatus,
 };
