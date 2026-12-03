@@ -20,3 +20,11 @@ Webhook : `https://TON-SITE/api/kpay/webhook`. Cocher les pays et « Paiements b
 2. Remplir les cadres en pointillés des 4 pages `public/legal/*.html` (produits, délais et frais de livraison, conditions de remboursement, frais de retour, taxes).
 3. Faire relire les pages légales par un juriste.
 4. Remplacer les logos de paiement simplifiés (`public/images/pay/*.svg`) par les logos officiels de chaque marque.
+
+## 5. Si un paiement échoue (« Paiement non abouti »)
+1. **Admin > Paiement > « Derniers refus de KPay »** : la vraie cause de chaque refus (opérateur, n° masqué, statut, mode TEST/LIVE). Pas besoin d'ouvrir les journaux de Render (où la ligne s'appelle `KPay init failed: status=… data=… message=… mode=…`).
+2. Causes fréquentes :
+   * **Numéro d'un autre opérateur** : au Cameroun, 650-654, 67x, 68x = MTN ; 655-659, 69x = Orange. La page de paiement prévient le client.
+   * **Montant sous le minimum de l'opérateur** : les opérateurs ont leurs propres minimums ; le minimum du site se règle dans Admin > Paiement > Limites (100 FCFA par défaut).
+   * **Clé refusée** (statut 401/403) : vérifier `KPAY_API_KEY`, le mode TEST/LIVE et la vérification du domaine chez KPay.
+   * **KPay injoignable** : panne temporaire, le client peut réessayer.
