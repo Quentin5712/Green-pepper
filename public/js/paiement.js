@@ -87,12 +87,26 @@ function renderMethods() {
   });
   mk(OTHER, $('pmOther'));
 }
+// Au Cameroun, le début du numéro indique l'opérateur : 650-654, 67x, 68x = MTN ; 655-659, 69x = Orange.
+// Un numéro d'un opérateur avec le MAUVAIS bouton est refusé par KPay : on prévient AVANT de payer.
+function operatorOf(phone) {
+  let d = String(phone || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('237') && d.length >= 12) d = d.slice(3);
+  if (/^6(5[0-4]|7\d|8\d)/.test(d)) return 'mtn'; if (/^6(5[5-9]|9\d)/.test(d)) return 'orange'; return null;
+}
+function checkOperator() {
+  const box = $('pOpHint'); if (!box) return; box.style.display = 'none'; box.textContent = '';
+  if (!METHOD || METHOD.kind !== 'momo') return;
+  const det = operatorOf($('pPhone').value); if (!det || det === METHOD.id) return;
+  const m = METHODS.find(x => x.id === det); if (!m) return;
+  box.style.display = 'block';
+  box.append('⚠️ Ce numéro est un numéro ' + m.label + ', pas ' + METHOD.label + '. ', h('button', { type: 'button', class: 'pay-btn2', style: 'margin-left:6px;padding:6px 12px', onclick: () => select(m) }, 'Passer à ' + m.label));
+}
 function select(m) {
   if (BUSY) return;
   METHOD = m;
   document.querySelectorAll('.pm, .pm-other').forEach(e => e.classList.remove('sel'));
   const el = m.id === 'other' ? $('pmOther') : document.querySelector('.pm[data-m="' + m.id + '"]'); if (el) el.classList.add('sel');
-  refreshBtn();
+  refreshBtn(); checkOperator();
   $('pPhoneHint').textContent = m.kind === 'momo' ? 'Le numéro ' + m.label + ' (Cameroun) qui va payer. Vous recevrez la demande sur ce téléphone.' : 'Un numéro pour vous joindre (livraison, suivi).';
 }
 
@@ -190,6 +204,7 @@ async function submit() {
   { const bad = limitProblem(); if (bad) return toast(bad, 'err'); }
   if (hasPhysical() && addr.length < 5) return toast('Entrez votre adresse de livraison', 'err');
   const phoneOk = /^[0-9+\s.\-]{8,15}$/.test(phone);
+  if (METHOD.kind === 'momo' && phoneOk) { const det = operatorOf(phone); if (det && det !== METHOD.id && !confirm('Ce numéro semble être un numéro ' + METHODS.find(x => x.id === det).label + ', mais vous avez choisi ' + METHOD.label + '. Le paiement sera probablement refusé.\n\nContinuer quand même ?')) return; }
   if (METHOD.kind === 'momo' && !phoneOk) return toast('Entrez le numéro Mobile Money qui va payer', 'err');
   if (phone && !phoneOk) return toast('Numéro de téléphone invalide', 'err');
   lock(true); $('payBtn').textContent = '⏳ Traitement…';
@@ -212,6 +227,7 @@ async function init() {
   if (!CART.length) { $('payGrid').style.display = 'none'; $('payEmpty').style.display = 'block'; return; }
   await renderSummary();
   $('payBtn').addEventListener('click', submit);
+  $('pPhone').addEventListener('input', checkOperator);
   $('pmOther').addEventListener('click', () => {});
   try { const u = JSON.parse(localStorage.getItem('gp_user') || 'null'); if (u && u.name) $('pName').value = u.name; } catch (e) {}
 }

@@ -478,7 +478,7 @@ async function loadPaymentTab() {
     const hist = document.getElementById('payHistory');
     if (hist) { hist.textContent = ''; (d.history || []).forEach(x => { const row = document.createElement('div'); row.textContent = fmtDate(x.date) + ' — ' + (x.old || 'aucun') + ' → ' + x.new + ' (' + x.by + ')'; hist.appendChild(row); }); }
   } catch(e) { toast('Erreur réseau', 'err'); }
-  loadPayouts();
+  loadPayouts(); loadKpayErrors();
 }
 async function saveAdminPhone() {
   const inp = document.getElementById('newAdminPhone'), msg = document.getElementById('payFormMsg');
@@ -492,6 +492,27 @@ async function saveAdminPhone() {
     say(d.message, true); inp.value = ''; toast('Numéro admin enregistré ✅');
     loadPaymentTab();
   } catch(e) { say('Erreur réseau', false); }
+}
+const KPAY_KIND = {
+  OPERATOR_MISMATCH: ['Numéro d\'un autre opérateur', 'Le numéro tapé appartient à un autre opérateur que le bouton choisi (ex : numéro MTN avec Orange Money).'],
+  AMOUNT: ['Montant sous le minimum de l\'opérateur', 'Augmentez le minimum dans « Limites d\'un paiement ».'],
+  INVALID: ['Informations refusées', 'KPay ou l\'opérateur refuse le numéro, l\'opérateur ou le montant.'],
+  UNAVAILABLE: ['Clé KPay refusée', 'Vérifiez KPAY_API_KEY, le mode TEST/LIVE et la vérification du domaine chez KPay.'],
+  RETRY: ['KPay injoignable', 'Panne temporaire : le client peut réessayer.'],
+  CONFLICT: ['Paiement déjà en cours', 'Référence déjà utilisée.'],
+  NO_GATEWAY_URL: ['Page hébergée non reconnue', 'KPay n\'a pas renvoyé d\'adresse de paiement : vérifiez KPAY_GATEWAY_PATH.'],
+  GENERIC: ['Refus non classé', 'Voir la réponse brute ci-dessous.'],
+};
+async function loadKpayErrors() {
+  const tb = document.getElementById('kpayErrTable'); if (!tb) return;
+  try {
+    const d = await (await api('/admin/kpay-errors')).json(); const rows = d.errors || [];
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#16a34a">Aucun refus récent ✅</td></tr>'; return; }
+    tb.innerHTML = rows.map(e => { const k = KPAY_KIND[e.kind] || KPAY_KIND.GENERIC;
+      const cause = `<td style="font-size:12px;min-width:210px"><b>${esc(k[0])}</b><div style="color:#6b7280">${esc(k[1])}</div>${e.reason ? `<div style="font-size:11px;color:#991b1b;margin-top:3px">« ${esc(e.reason)} »</div>` : ''}${e.data && e.data !== 'null' ? `<div style="font-size:10px;color:#9ca3af;word-break:break-all">${esc(e.data)}</div>` : ''}</td>`;
+      return `<tr><td style="font-size:11px;white-space:nowrap">${esc(fmtDate(e.date))}</td>${cause}<td style="font-family:monospace;font-size:12px">${esc(e.orderNumber || '')}</td><td style="font-weight:700">${fmt(e.amount || 0)}</td>
+        <td style="font-size:12px">${esc(e.provider || '')}${e.mode ? `<div style="font-size:10px;color:#6b7280">mode ${esc(e.mode)}</div>` : ''}</td><td style="font-family:monospace;font-size:12px">${esc(e.phone || '—')}</td><td>${e.status ? esc(e.status) : '—'}</td></tr>`; }).join('');
+  } catch(err) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:#ef4444">Erreur</td></tr>'; }
 }
 async function saveLimits() {
   const mn = (document.getElementById('limMin').value || '').trim(), mx = (document.getElementById('limMax').value || '').trim() || '0', msg = document.getElementById('limMsg');
